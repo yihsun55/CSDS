@@ -1,0 +1,123 @@
+---
+title: "CSDS-HW8"
+author: "112070008"
+date: "2026-04-15"
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+AI Usage: I have largely solved the problems without the use of any AI agent or tool. However, I have used AI to help me complete question 1(b)-i cosine_recos() function and give me ideas for question 1(c).
+
+Question 1
+
+Data preparation
+```{r}
+# data preparation
+# install.packages("data.table")
+library(data.table)
+ac_bundles_dt <- fread("piccollage_accounts_bundles.csv")
+ac_bundles_matrix <- as.matrix(ac_bundles_dt[, -1, with=FALSE])
+```
+
+(a) Let’s explore to see if any sticker bundles seem intuitively similar.
+i)  I found that there are six recommendations each bundle.
+ii) I picked the "Between Spring" bundle, and I guess other five bundles which have similar usage patterns would be
+1.  Spring Rose
+2.  Hello, Spring!
+3.  Floral Wedding
+4.  Forever
+5.  The Bouqs
+
+(b) Let’s find similar bundles using geometric models of similarity.
+i)  Create cosine-similarity based recommendations for a given bundle.
+```{r}
+cosine_sim <- function(a, b){
+  sum(a*b) / (sqrt(sum(a^2))*sqrt(sum(b^2)))
+}
+cosine_recos <- function(items_matrix, item_name) {
+  # extract column vector for item_name from matrix
+  item_vector <- items_matrix[ ,item_name]
+  # apply cosine_sim on all columns versus item_vector
+  sims <- apply(items_matrix, 2, function(x) cosine_sim(item_vector, x))
+  # sort cosine similarity values
+  sort_sims <- sort(sims, decreasing = TRUE) 
+  # names of the top six similar items including item_vector itself
+  top_names <- names(head(sort_sims)) 
+  return(top_names)
+}
+cosine_recos(ac_bundles_matrix, "betweenspring")
+```
+The top 5 recommendations for the "Between Spring" bundle are "OddAnatomy", "supersassy", "word", "KLL", "xoxo".
+
+ii)  Create correlation based recommendations.
+```{r}
+ctr_ac_bundles_matrix <- apply(ac_bundles_matrix, 2, function(x) x - mean(x))
+cosine_recos(ctr_ac_bundles_matrix, "betweenspring")
+```
+The top 5 recommendations using correlations are "OddAnatomy", "supersassy", "word", "xoxo", "KLL".
+
+iii) Create adjusted-cosine based recommendations.
+```{r}
+adj_ac_bundles_matrix <- t(apply(ac_bundles_matrix, 1, function(x) x - mean(x)))
+cosine_recos(adj_ac_bundles_matrix, "betweenspring")
+```
+The top 5 recommendations using adjusted cosine are "OddAnatomy", "thebouqs", "xoxo", "word", between".
+
+(c) What is the conceptual difference in cosine similarity, correlation, and adjusted cosine?
+The difference between these three is where they are centralized.
+1. cosine similarity: It centers at 0 and measures the similarity in shape or direction between two vectors. Since there is no adjustment for baseline, it may suffer from population bias.
+2. correlation: It measures how two vectors move together relative to their own average popularity.
+3. adjusted cosine: It measures similarity of two items while adjusting for user bias. It centers the row(user), considering the average rate each individual. This method is seen as the best way for Recommendation Systems.
+
+(d) Let's apply the same cosine similarity idea to a very different dataset: the meaning of book descriptions as encoded in LLM embeddings.
+i) 
+```{r}
+embed_vec <- readRDS("description_embeddings.rds")
+cosine_recos(embed_vec, "Little Women")
+```
+ii) 
+
+
+Question 2
+```{r}
+# Question 2(a)~(f)
+library(compstatslib)
+# interactive_regression()
+```
+
+(a) Create a horizontal set of random points, with a relatively narrow but flat distribution.
+The slope of x and y I expect is 0.
+The correlation of x and y I expect is 0.
+
+(b) Create a random set of points to fill the entire plotting area, along both x-axis and y-axis.
+The slope of x and y I expect is 0.
+The correlation of x and y I expect is 0.
+
+(c) Create a diagonal set of random points trending upwards at 45 degrees.
+The slope of x and y I expect is 1.
+The correlation of x and y I expect is 1.
+
+(d) Create a diagonal set of random trending downwards at 45 degrees.
+The slope of x and y I expect is -1.
+The correlation of x and y I expect is -1.
+
+(e) Find another pattern of data points with no correlation (r ≈ 0).
+I found that a vertical set of random points will have 0 correlation.
+
+(f) Find another pattern of data points with perfect correlation (r ≈ 1).
+I found that when the data points are around a straight line (except for the horizontal or vertical line), the correlation will be 1.
+
+(g) Let’s see how correlation relates to simple regression.
+```{r}
+pts <- interactive_regression()
+summary( lm( pts$y ~ pts$x ))
+cor(pts$x, pts$y)
+pts_std <- scale(pts)
+summary( lm( pts_std[,"y"] ~ pts_std[,"x"] ))
+cor(pts_std[,"x"], pts_std[,"y"])
+```
