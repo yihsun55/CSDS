@@ -1,0 +1,183 @@
+---
+title: "CSDS-HW13"
+author: '112070008'
+date: "2026-05-22"
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE)
+```
+
+AI Usage statement: I have largely solved the problems without the use of any AI agent or tool. However, I used it to deepen my understanding of the concept of PCA factors and parallel analysis.
+
+Data preparation:
+```{r}
+# install.packages("readxl")
+library(readxl)
+
+security_questions <- read_excel("security_questions.xlsx", sheet = "questions", col_names = FALSE)
+security <- read_excel("security_questions.xlsx", sheet = "data")
+security <- na.omit(as.data.frame(security))
+```
+
+Question 1:
+
+(a) Show a single visualization with: 
+i. scree plot of original data’s eigen decomposition 
+ii. scree plot of simulated noise
+```{r}
+## i
+security_pca <- prcomp(security, scale. = TRUE)
+screeplot(security_pca, type = "lines", col = "black", lwd = 2, main = "Eigenvalues: Original data vs. Simulated noise")
+
+## ii
+sim_noise_ev <- function(n, p){
+  noise <- data.frame(replicate(p, rnorm(n)))
+  eigen(cor(noise))$values
+}
+
+evalues_noise <- replicate(1000, sim_noise_ev(nrow(security), ncol(security)))
+
+evalues_mean <- apply(evalues_noise, 1, mean)
+evalues_5p <- apply(evalues_noise, 1, function(x) quantile(x, prob = 0.05))
+evalues_95p <- apply(evalues_noise, 1, function(x) quantile(x, prob = 0.95))
+
+p <- ncol(security)
+
+# draw ribbon of 90% CI
+polygon(c(1:p, p:1), c(evalues_95p, rev(evalues_5p)), 
+        col = rgb(0.2, 0.4, 0.8, alpha = 0.15), border = NA)
+
+# two lines for mean and 95th percentile
+lines(1:p, evalues_mean, type = "b", col = "steelblue", lwd = 2)
+lines(1:p, evalues_95p, col = "navy", lty = "dashed", lwd = 1.5)
+
+# a horizontal line of eigenvalue = 1 cutoff
+abline(h = 1, col = "darkred", lty = "dashed", lwd = 2)
+```
+
+(b) How many dimensions would you retain if we used Parallel Analysis?
+
+In the parallel analysis, we select the components whose eigenvalues are greater than the noise eigenvalues. Observing the screeplot, the eigenvalues of the first two components are greater than the noise eigenvalues. Therefore, I will retain two dimensions.
+
+Question 2:
+```{r}
+# install.packages("psych")
+library(psych)
+security_principal <- principal(security, nfactors = 3, rotate = "none", scores = TRUE)
+
+security_principal
+```
+
+(a) Looking at the loadings of the first 3 principal components, to which components does each item seem to best belong?
+
+To determine which component each item belonged to, I compared the loadings of each item and selected the component with the highest absolute loadings value. By observing the "PCs X Questions" table, I obtained the following results:
+
+PC1: Q1, Q2, Q3, Q5, Q6, Q7, Q8, Q9, Q10, Q11, Q13, Q14, Q15, Q16, Q18.
+PC2: Q4, Q12, Q17.
+PC3: None.
+
+Since this is non-rotated PCA loadings, every items have a very high loading on PC1.
+
+(b) How much of the total variance of the security dataset do the first 3 PCs capture?
+
+The proportion of variance explained by each PCs are 0.52, 0.09, 0.06, respectively. Hence, the first 3 PCs capture 0.67(Cumulative Var) of total variance of the security dataset.
+
+(c) Looking at commonality and uniqueness, which items are less than adequately explained by the first 3 principal components?
+
+Looking at the "h2" (commonality) and "u2" (uniqueness) columns, I found that items Q2, Q6, and Q13 are not fully explained because their uniqueness (unexplained variance of the item) is approximately 50% (threshold).
+
+(d) How many measurement items share similar loadings between 2 or more components?
+
+Since 0.3 is considered to be moderate loading in PCA analysis, I used the rule of $|loading| > 0.3$ to determine which item share similar loadings. 
+
+between 2 components:
+PC1 and PC2: Q4, Q12, Q17.
+PC1 and PC3: Q5, Q10, (Q15).
+
+between 3 components: Q7.
+
+Looking at the "com" (complexity) column, item complexity tells us how many components an item consists of. That is, a complexity close to 1 means the item measures only one underlying concept, while a complexity close to 2 means the item is a mixture of two different components. By observing the "com" column for Q15, I found its complexity score is approximately 1.43, a value that is ambiguous (between 1 and 2). Therefore, I parenthesized it.
+
+(e) Can you interpret a ‘meaning’ behind the first principal component from the items that load best upon it?
+
+Items with best loadings: Q1(0.82), Q14(0.81), Q18(0.81), Q8(0.79), Q3(0.77), Q16(0.76).
+```{r}
+# install.packages("knitr")
+library(knitr)
+kable(data.frame(Number = security_questions$...1, Description = security_questions$...2))
+```
+From the description for those best loading question, I think PC1 represent "Comprehensive Website Privacy and Security Infrastructure".
+
+Question 3:
+```{r}
+security_principal_rotate <- principal(security, nfactors = 3, rotate = "varimax", scores = TRUE)
+
+security_principal_rotate
+```
+
+(a) Does each RC explain the same or different amount of individual variance than the original PCs?
+
+They explain different amount of individual variance. Here are some comparison tables.
+
+SS loadings:
+```{r}
+kable(data.frame(
+  ' ' = c(1, 2, 3),
+  PC = c(9.31, 1.60, 1.15),
+  RC = c(5.61, 2.95, 3.49)))
+```
+
+Proportion Var:
+```{r}
+kable(data.frame(
+  ' ' = c(1, 2, 3),
+  PC = c(0.52, 0.09, 0.06),
+  RC = c(0.31, 0.16, 0.19)))
+```
+
+(b) Do the three RCs explain the same or different amount of cumulative variance as the three PCs ?
+
+Cumulative Var:
+```{r}
+kable(data.frame(
+  ' ' = c(1, 2, 3),
+  PC = c(0.52, 0.61, 0.67),
+  RC = c(0.31, 0.51, 0.67)))
+```
+
+Although PC1 explains more variance than RC1, and RC2/RC3 explains more variance than PC2/PC3, they explain the same amount of cumulative variance.
+
+(c) Looking back at the items that shared similar loadings with multiple principal components, do those items have more clearly differentiated loadings among rotated components?
+
+Recall my answer in 2(d), those items are Q4, Q5, Q7, Q10, Q12, Q17.
+Yes, they all have more clearly differentiated loadings after varimax rotation.
+
+(d) Can you now more easily interpret the “meaning” of the 3 rotated components from the items that load best upon each of them?
+
+```{r}
+kable(data.frame(Number = security_questions$...1, Description = security_questions$...2))
+```
+
+RC1: Q1, Q2, Q3, Q6, Q7, Q9, Q11, Q13, Q14, Q16, Q18. As my answer in 2(e), it represents "Comprehensive Website Privacy and Security Infrastructure".
+RC2: Q4, Q12, Q17. These questions emphasize "evidence", "protect against its denial", and "information in transit is not deleted". RC2 might represent "Transaction Integrity and Evidence".
+RC3: Q5, Q8, Q10, Q15. These questions focus on "ascertains my identity" and "real site". So, I think RC3 represents "Identity Authentication and Authenticity".
+
+(e) If we reduced the number of extracted and rotated components to 2, does the meaning of our rotated components change?
+
+```{r}
+security_principal_rotate2 <- principal(security, nfactors = 2, rotate = "varimax", scores = TRUE)
+
+security_principal_rotate2 
+```
+
+RC1: Q1, Q2, Q3, Q5, Q6, Q7, Q8, Q9, Q10, Q11, Q13, Q14, Q15, Q16, Q18. Since the items in RC3 have now been merged into RC1, the meaning of RC1 has been expanded to include more information about "General Platform Security and Authenticity".
+RC2: Q4, Q12, Q17. The items are same as the previous question, so the meaning of RC2 does not change.
+
+Looking back at all our results and analyses of this dataset, how 
+many components (1-3) do you believe we should extract and analyze to understand the security dataset?
+
+I will retain three components because they explain 67% of the total variance in the dataset, meaning that they are representative of academic research and analysis. Furthermore, these three components allow us to gain a comprehensive and complete understanding of users' cognitive structures regarding cybersecurity.
